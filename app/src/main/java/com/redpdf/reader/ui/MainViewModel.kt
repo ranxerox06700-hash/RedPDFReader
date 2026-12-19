@@ -62,7 +62,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun onPageChanged(page: Int) {
+    fun onPageChanged(page: Int) {fun onPageChanged(page: Int) {
+    val currentDoc = _uiState.value.activeDocument ?: return
+    _uiState.value = _uiState.value.copy(currentPage = page)
+    viewModelScope.launch {
+        repository.updateProgress(currentDoc.id, page)
+    }
+   fun closeDocument() {
+        _uiState.value = _uiState.value.copy(
+            activeDocument = null,
+            currentPage = 0,
+            extractedText = ""
+        )
+    } 
+}
         val currentDoc = _uiState.value.activeDocument ?: return
         _uiState.value = _uiState.value.copy(currentPage = page)
         viewModelScope.launch {
