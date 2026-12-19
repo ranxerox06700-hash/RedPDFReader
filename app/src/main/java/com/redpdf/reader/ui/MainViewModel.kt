@@ -77,12 +77,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             extractedText = ""
         )
     }
-        val currentDoc = _uiState.value.activeDocument ?: return
-        _uiState.value = _uiState.value.copy(currentPage = page)
-        viewModelScope.launch {
-            repository.updateProgress(currentDoc.id, page)
-        }
-    }
 
     fun toggleFavorite(doc: PdfDocumentEntity) {
         viewModelScope.launch {
