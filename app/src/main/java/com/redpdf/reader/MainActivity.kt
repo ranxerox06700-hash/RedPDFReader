@@ -89,7 +89,6 @@ class MainActivity : ComponentActivity() {
                         onClearExtractedText = viewModel::clearExtractedText,
                         onApplySignature = viewModel::applySignature,
                         onBack = viewModel::closeDocument
-                        }
                     )
                 } else {
                     LibraryScaffold(
