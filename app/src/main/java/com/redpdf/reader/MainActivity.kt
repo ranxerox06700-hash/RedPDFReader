@@ -88,8 +88,7 @@ class MainActivity : ComponentActivity() {
                         onExtractText = viewModel::extractTextFromActive,
                         onClearExtractedText = viewModel::clearExtractedText,
                         onApplySignature = viewModel::applySignature,
-                        onBack = {
-                            viewModel.removeDocument(activeDoc.copy(id = -1)) // no-op guard below
+                        onBack = viewModel::closeDocument
                         }
                     )
                 } else {
