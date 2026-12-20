@@ -134,7 +134,80 @@ object PdfBoxHelper {
             outputFile
         }
     }
+ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField   
+    
+data class FormFieldItem(
+        val name: String,
+        val value: String,
+        val isCheckBox: Boolean,
+        val isChecked: Boolean
+    )
 
+    suspend fun readFormFields(context: Context, uri: Uri): List<FormFieldItem> =
+        withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                PDDocument.load(input).use { doc ->
+                    val acroForm: PDAcroForm? = doc.documentCatalog.acroForm
+                    if (acroForm == null) return@use emptyList()
+                    acroForm.fieldTree.mapNotNull { field: PDField ->
+                        when (field) {
+                            is PDCheckBox -> FormFieldItem(
+                                name = field.fullyQualifiedName ?: field.partialName.orEmpty(),
+                                value = field.onValue.orEmpty(),
+                                isCheckBox = true,
+                                isChecked = field.isChecked
+                            )
+                            is PDTextField -> FormFieldItem(
+                                name = field.fullyQualifiedName ?: field.partialName.orEmpty(),
+                                value = field.value.orEmpty(),
+                                isCheckBox = false,
+                                isChecked = false
+                            )
+                            else -> null
+                        }
+                    }
+                }
+            } ?: emptyList()
+        }
+
+    suspend fun fillFormFields(
+        context: Context,
+        sourceUri: Uri,
+        textValues: Map<String, String>,
+        checkValues: Map<String, Boolean>,
+        outputFile: File
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                PDDocument.load(input).use { doc ->
+                    val acroForm = doc.documentCatalog.acroForm
+                        ?: error("Ce PDF ne contient pas de formulaire interactif (AcroForm).")
+
+                    for ((name, text) in textValues) {
+                        val field = acroForm.getField(name)
+                        if (field is PDTextField) {
+                            field.setValue(text)
+                        }
+                    }
+                    for ((name, checked) in checkValues) {
+                        val field = acroForm.getField(name)
+                        if (field is PDCheckBox) {
+                            if (checked) field.check() else field.unCheck()
+                        }
+                    }
+
+                    // Régénère l'apparence pour que PdfRenderer affiche les valeurs saisies.
+                    acroForm.refreshAppearances()
+                    outputFile.parentFile?.mkdirs()
+                    doc.save(outputFile)
+                }
+            }
+            outputFile
+        }
+    }
     private fun renderStrokesBitmap(
         strokes: List<List<Pair<Float, Float>>>,
         width: Int,
