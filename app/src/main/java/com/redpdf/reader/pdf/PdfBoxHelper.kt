@@ -10,12 +10,12 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 
 object PdfBoxHelper {
 
@@ -54,50 +54,6 @@ object PdfBoxHelper {
     }
 
     suspend fun stampSignatureOnPage(
-        suspend fun addTextOnPage(
-        context: Context,
-        sourceUri: Uri,
-        pageIndex: Int,
-        text: String,
-        xRatio: Float,
-        yRatio: Float,
-        outputFile: File
-    ): Result<File> = withContext(Dispatchers.IO) {
-        runCatching {
-            val cleanText = text.trim()
-            require(cleanText.isNotEmpty()) { "Le texte est vide." }
-
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                PDDocument.load(input).use { doc ->
-                    val safeIndex = pageIndex.coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
-                    val page: PDPage = doc.getPage(safeIndex)
-                    val mediaBox: PDRectangle = page.mediaBox
-
-                    val x = (xRatio.coerceIn(0.05f, 0.9f) * mediaBox.width)
-                    // En PDF, l'origine Y (0) est en bas de page.
-                    val y = ((1f - yRatio.coerceIn(0.05f, 0.9f)) * mediaBox.height)
-
-                    PDPageContentStream(
-                        doc,
-                        page,
-                        PDPageContentStream.AppendMode.APPEND,
-                        true,
-                        true
-                    ).use { contentStream ->
-                        contentStream.beginText()
-                        contentStream.setFont(com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA, 12f)
-                        contentStream.newLineAtOffset(x, y)
-                        contentStream.showText(cleanText)
-                        contentStream.endText()
-                    }
-
-                    outputFile.parentFile?.mkdirs()
-                    doc.save(outputFile)
-                }
-            }
-            outputFile
-        }
-    }
         context: Context,
         sourceUri: Uri,
         pageIndex: Int,
@@ -131,6 +87,50 @@ object PdfBoxHelper {
                 }
             }
             bitmap.recycle()
+            outputFile
+        }
+    }
+
+    suspend fun addTextOnPage(
+        context: Context,
+        sourceUri: Uri,
+        pageIndex: Int,
+        text: String,
+        xRatio: Float,
+        yRatio: Float,
+        outputFile: File
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanText = text.trim()
+            require(cleanText.isNotEmpty()) { "Le texte est vide." }
+
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                PDDocument.load(input).use { doc ->
+                    val safeIndex = pageIndex.coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
+                    val page: PDPage = doc.getPage(safeIndex)
+                    val mediaBox: PDRectangle = page.mediaBox
+
+                    val x = xRatio.coerceIn(0.05f, 0.9f) * mediaBox.width
+                    val y = (1f - yRatio.coerceIn(0.05f, 0.9f)) * mediaBox.height
+
+                    PDPageContentStream(
+                        doc,
+                        page,
+                        PDPageContentStream.AppendMode.APPEND,
+                        true,
+                        true
+                    ).use { contentStream ->
+                        contentStream.beginText()
+                        contentStream.setFont(PDType1Font.HELVETICA, 12f)
+                        contentStream.newLineAtOffset(x, y)
+                        contentStream.showText(cleanText)
+                        contentStream.endText()
+                    }
+
+                    outputFile.parentFile?.mkdirs()
+                    doc.save(outputFile)
+                }
+            }
             outputFile
         }
     }
