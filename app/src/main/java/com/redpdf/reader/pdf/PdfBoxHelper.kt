@@ -12,12 +12,23 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 object PdfBoxHelper {
+
+    data class FormFieldItem(
+        val name: String,
+        val value: String,
+        val isCheckBox: Boolean,
+        val isChecked: Boolean
+    )
 
     suspend fun extractText(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.use { input ->
@@ -62,31 +73,34 @@ object PdfBoxHelper {
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val bitmap = renderStrokesBitmap(strokes, width = 600, height = 240)
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                PDDocument.load(input).use { doc ->
-                    val safeIndex = pageIndex.coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
-                    val page: PDPage = doc.getPage(safeIndex)
-                    val pdImage = LosslessFactory.createFromImage(doc, bitmap)
-                    val mediaBox: PDRectangle = page.mediaBox
-                    val sigWidth = mediaBox.width * 0.35f
-                    val sigHeight = sigWidth * (bitmap.height.toFloat() / bitmap.width.toFloat())
-                    val x = mediaBox.width - sigWidth - 36f
-                    val y = 36f
+            try {
+                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    PDDocument.load(input).use { doc ->
+                        val safeIndex = pageIndex.coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
+                        val page: PDPage = doc.getPage(safeIndex)
+                        val pdImage = LosslessFactory.createFromImage(doc, bitmap)
+                        val mediaBox: PDRectangle = page.mediaBox
+                        val sigWidth = mediaBox.width * 0.35f
+                        val sigHeight = sigWidth * (bitmap.height.toFloat() / bitmap.width.toFloat())
+                        val x = mediaBox.width - sigWidth - 36f
+                        val y = 36f
 
-                    PDPageContentStream(
-                        doc,
-                        page,
-                        PDPageContentStream.AppendMode.APPEND,
-                        true,
-                        true
-                    ).use { contentStream ->
-                        contentStream.drawImage(pdImage, x, y, sigWidth, sigHeight)
+                        PDPageContentStream(
+                            doc,
+                            page,
+                            PDPageContentStream.AppendMode.APPEND,
+                            true,
+                            true
+                        ).use { contentStream ->
+                            contentStream.drawImage(pdImage, x, y, sigWidth, sigHeight)
+                        }
+                        outputFile.parentFile?.mkdirs()
+                        doc.save(outputFile)
                     }
-                    outputFile.parentFile?.mkdirs()
-                    doc.save(outputFile)
                 }
+            } finally {
+                bitmap.recycle()
             }
-            bitmap.recycle()
             outputFile
         }
     }
@@ -134,17 +148,6 @@ object PdfBoxHelper {
             outputFile
         }
     }
- import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
-import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
-import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
-import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField   
-    
-data class FormFieldItem(
-        val name: String,
-        val value: String,
-        val isCheckBox: Boolean,
-        val isChecked: Boolean
-    )
 
     suspend fun readFormFields(context: Context, uri: Uri): List<FormFieldItem> =
         withContext(Dispatchers.IO) {
@@ -199,7 +202,6 @@ data class FormFieldItem(
                         }
                     }
 
-                    // Régénère l'apparence pour que PdfRenderer affiche les valeurs saisies.
                     acroForm.refreshAppearances()
                     outputFile.parentFile?.mkdirs()
                     doc.save(outputFile)
@@ -208,6 +210,7 @@ data class FormFieldItem(
             outputFile
         }
     }
+
     private fun renderStrokesBitmap(
         strokes: List<List<Pair<Float, Float>>>,
         width: Int,
