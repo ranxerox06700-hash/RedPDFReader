@@ -374,7 +374,7 @@ fun PdfViewerScreen(
     }
 
     if (showSignatureSheet) {
-        SignaturePadSheet(
+        ViewerSignaturePadSheet(
             onDismiss = { showSignatureSheet = false },
             onApply = { strokes ->
                 showSignatureSheet = false
@@ -435,13 +435,12 @@ private fun renderPageBitmap(renderer: PdfRenderer, pageIndex: Int): Bitmap? {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SignaturePadSheet(
+private fun ViewerSignaturePadSheet(
     onDismiss: () -> Unit,
     onApply: (List<List<Pair<Float, Float>>>) -> Unit
 ) {
     val strokes = remember { mutableStateListOf<List<Pair<Float, Float>>>() }
     var activeStroke by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
-    var canvasSize by remember { mutableStateOf(Offset(1f, 1f)) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -462,7 +461,6 @@ private fun SignaturePadSheet(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
-                            canvasSize = Offset(size.width.toFloat(), size.height.toFloat())
                             detectDragGestures(
                                 onDragStart = { pos ->
                                     val norm = Offset(
